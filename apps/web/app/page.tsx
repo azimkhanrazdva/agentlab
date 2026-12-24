@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { getTraces } from "./lib";
+import { getAttackReport, getTraces } from "./lib";
 
 export default async function Dashboard() {
-  const traces = await getTraces();
+  const [traces, attacks] = await Promise.all([getTraces(), getAttackReport()]);
   const ok = traces.filter((trace) => trace.status === "ok").length;
   const errors = traces.filter((trace) => trace.status === "error").length;
 
@@ -19,7 +19,7 @@ export default async function Dashboard() {
         <div className="card"><div className="label">Traces</div><div className="metric">{traces.length}</div></div>
         <div className="card"><div className="label">Successful</div><div className="metric">{ok}</div></div>
         <div className="card"><div className="label">Errors</div><div className="metric">{errors}</div></div>
-        <div className="card"><div className="label">Attack Lab</div><div className="metric">1 planned</div></div>
+        <div className="card"><div className="label">Attack Lab passed</div><div className="metric">{attacks ? `${attacks.passed}/${attacks.total}` : "n/a"}</div></div>
       </section>
       <div style={{ height: 18 }} />
       <section className="card">

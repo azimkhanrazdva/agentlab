@@ -23,8 +23,12 @@ dev = [
   "mypy>=1.11",
 ]
 
+[project.scripts]
+agentlab-attacks = "agentlab_attacks.cli:main"
+
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 pythonpath = [
   "apps/api",
   "packages/gateway",
@@ -47,6 +51,9 @@ where = [
 ]
 include = ["agentlab_*"]
 
+[tool.setuptools.package-data]
+agentlab_attacks = ["scenarios/*.yml"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -54,4 +61,14 @@ target-version = "py311"
 [tool.mypy]
 python_version = "3.11"
 strict = true
+mypy_path = [
+  "apps/api",
+  "packages/gateway",
+  "packages/tracing",
+  "packages/providers",
+  "packages/policies",
+  "packages/security",
+  "packages/attacks",
+]
+explicit_package_bases = true
 ignore_missing_imports = true
