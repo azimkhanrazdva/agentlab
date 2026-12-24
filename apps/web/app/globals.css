@@ -107,6 +107,10 @@ p { color: var(--muted); line-height: 1.55; }
 }
 .pill.ok { color: var(--ok); border-color: rgba(121,217,139,.35); }
 .pill.error { color: var(--danger); border-color: rgba(255,101,122,.35); }
+.pill.passed { color: var(--ok); border-color: rgba(121,217,139,.35); }
+.pill.failed { color: var(--danger); border-color: rgba(255,101,122,.35); }
+.pill.known_gap { color: var(--warn); border-color: rgba(247,188,92,.35); }
+.note { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 4px; }
 .trace-flow {
   display: grid;
   gap: 12px;

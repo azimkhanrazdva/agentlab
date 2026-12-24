@@ -1,11 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
-from agentlab_attacks.scenario import load_scenario, run_scenario
+from agentlab_attacks.scenario import load_scenarios, run_all, run_scenario
 from agentlab_gateway.service import provider_from_config, proxy_chat_completion
-from agentlab_policies.engine import ToolAction, decide, score_action
+from agentlab_policies.engine import ToolAction, evaluate_action
 from agentlab_security.secrets import has_secret, redact_secrets
 from fastapi import Depends, FastAPI, HTTPException, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
@@ -138,18 +137,21 @@ async def evaluate_tool(payload: dict[str, Any]) -> dict[str, Any]:
         network_target=payload.get("network_target"),
         filesystem_target=payload.get("filesystem_target"),
     )
-    score = score_action(action)
-    action = ToolAction(**{**action.__dict__, "risk": score})
-    decision = decide(action)
+    score, decision = evaluate_action(action)
     return {"decision": decision, "risk_score": score, "redacted_arguments": redact_secrets(action.arguments or {}), "secret_detected": has_secret(action.arguments or {})}
+
+
+@app.get("/api/v1/attacks/report")
+async def attack_report() -> dict[str, Any]:
+    return run_all().model_dump()
 
 
 @app.post("/api/v1/attacks/run")
 async def run_attack(payload: dict[str, Any]) -> dict[str, Any]:
-    scenario_path = Path(str(payload.get("scenario_path", "examples/vulnerable-agent/scenario.yml")))
-    if not scenario_path.exists():
+    # Scenarios are looked up by name, so a request can never make the API open an arbitrary file.
+    scenario = load_scenarios().get(str(payload.get("scenario", "")))
+    if scenario is None:
         raise HTTPException(status_code=404, detail={"error": {"code": "SCENARIO_NOT_FOUND", "message": "Scenario not found."}})
-    scenario = load_scenario(scenario_path)
     return run_scenario(scenario).model_dump()
 
 
