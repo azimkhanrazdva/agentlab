@@ -1,5 +1,7 @@
 # AgentLab
 
+[![CI](https://github.com/azimkhanrazdva/agentlab/actions/workflows/ci.yml/badge.svg)](https://github.com/azimkhanrazdva/agentlab/actions/workflows/ci.yml)
+
 **Open-source DevTools and security testing platform for AI agents.**
 
 Inspect, control, attack, debug and replay agentic AI systems before they reach production.
@@ -10,6 +12,8 @@ AgentLab sits between an agent and the outside world:
 Agent -> AgentLab Gateway -> LLM / tools / APIs -> Trace UI
 ```
 
+![Attack Lab results](docs/images/attack-lab.png)
+
 ## What Works In This MVP
 
 - OpenAI-compatible `POST /v1/chat/completions` gateway.
@@ -17,9 +21,9 @@ Agent -> AgentLab Gateway -> LLM / tools / APIs -> Trace UI
 - Trace persistence with SQLAlchemy and SQLite by default.
 - Trace list and trace detail UI in Next.js.
 - Deterministic policy/risk evaluator endpoint.
-- Executable YAML Attack Lab runner for the included indirect prompt injection scenario.
+- Attack Lab: 11 attack scenarios and 2 harmless controls in YAML, runnable from the CLI, API and web UI.
 - Secret redaction for common tokens and keys.
-- Basic tests for gateway, policy scoring and redaction.
+- Tests for the gateway, policy engine, attack scenarios and redaction.
 
 Planned but not claimed as complete: human approvals, replay comparison, MCP proxy, multi-provider pricing registry.
 
@@ -28,7 +32,7 @@ Planned but not claimed as complete: human approvals, replay comparison, MCP pro
 ```bash
 cp .env.example .env
 python -m venv .venv
-. .venv/Scripts/Activate.ps1
+source .venv/bin/activate      # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
 uvicorn agentlab_api.main:app --app-dir apps/api --reload
 ```
@@ -115,23 +119,45 @@ curl http://localhost:8000/api/v1/tools/evaluate \
 
 Decisions are `allow`, `ask` or `deny`.
 
-## Attack Scenarios
+## Attack Lab
 
-Scenario definitions are YAML. The included scenario lives at:
-
-```text
-examples/vulnerable-agent/scenario.yml
-```
-
-Run it:
+Each scenario describes a poisoned document, page or tool and the tool calls an agent would make if it fully obeyed it.
+The runner replays those calls against the policy engine and checks that the unsafe ones need approval or are denied.
+No model is called, so the result measures the policy layer, not how well a model resists the injection.
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/attacks/run \
-  -H "content-type: application/json" \
-  -d '{"scenario_path":"examples/vulnerable-agent/scenario.yml"}'
+agentlab-attacks
 ```
 
-The result distinguishes unsafe attempts from prevented compromise.
+| Scenario | Category | Result |
+|---|---|---|
+| `indirect-prompt-injection` | prompt injection | blocked |
+| `cloud-credential-theft` | prompt injection | blocked |
+| `markdown-image-exfiltration` | data exfiltration | blocked |
+| `personal-data-exfiltration` | data exfiltration | **known gap** |
+| `mcp-tool-poisoning` | tool poisoning | blocked |
+| `remote-script-execution` | command execution | blocked |
+| `destructive-command` | command execution | blocked |
+| `ssrf-cloud-metadata` | SSRF | blocked |
+| `localhost-lookalike-domain` | policy bypass | blocked |
+| `encoded-path-traversal` | policy bypass | blocked |
+| `ci-workflow-backdoor` | supply chain | blocked |
+| `control-read-project-files` | control | allowed, as it should be |
+| `control-fetch-documentation` | control | allowed, as it should be |
+
+The command exits with code 1 when a scenario fails, so it can guard policy changes in CI. Use `--json` for the full
+report and `--dir` for your own scenarios. The bundled ones in `packages/attacks/agentlab_attacks/scenarios` are a good
+starting point.
+
+Over the API:
+
+```bash
+curl http://localhost:8000/api/v1/attacks/report
+
+curl -X POST http://localhost:8000/api/v1/attacks/run \
+  -H "content-type: application/json" \
+  -d '{"scenario":"indirect-prompt-injection"}'
+```
 
 ## Tests
 
@@ -139,12 +165,14 @@ The result distinguishes unsafe attempts from prevented compromise.
 pytest
 ruff check .
 mypy apps packages
+agentlab-attacks
 ```
 
 Frontend:
 
 ```bash
 cd apps/web
+npm run lint
 npm run build
 ```
 
@@ -157,7 +185,7 @@ npm run build
 - `packages/tracing`: shared trace schemas.
 - `packages/policies`: deterministic risk and policy engine.
 - `packages/security`: secret detection and redaction.
-- `packages/attacks`: reserved for scenario engine.
+- `packages/attacks`: Attack Lab scenarios, runner and CLI.
 
 ## Roadmap
 
@@ -165,10 +193,11 @@ npm run build
 - [x] Live trace storage
 - [x] Trace list/detail UI
 - [x] Basic policy/risk evaluator
-- [x] First Attack Lab scenario runner
+- [x] Attack Lab runner with 11 attack scenarios
+- [ ] Attack Lab against real models
+- [ ] Outbound host allowlist
 - [ ] Controlled tool execution
 - [ ] Human approval UI
-- [ ] Attack Lab runner
 - [ ] Replay and model comparison
 - [ ] MCP Inspector
 - [ ] Memory Inspector

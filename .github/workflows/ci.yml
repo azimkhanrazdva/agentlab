@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: mypy apps packages
+      - run: pytest
+      - run: agentlab-attacks
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Check the API and the pages that depend on it
+        run: |
+          curl --fail --silent --retry 10 --retry-delay 2 --retry-all-errors http://localhost:3000/attack-lab | grep "SSH key theft"
+          curl --fail --silent http://localhost:3000/traces > /dev/null
+          curl --fail --silent http://localhost:8000/v1/chat/completions \
+            -H "content-type: application/json" \
+            -d '{"model":"mock/local","messages":[{"role":"user","content":"hello"}]}' | grep trace_id
+      - if: failure()
+        run: docker compose logs

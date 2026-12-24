@@ -20,5 +20,5 @@ The MVP stores traces, spans and events. Security logic is deterministic and sep
 - Tracing: schemas and persisted trace model.
 - Policies: risk scoring and allow/ask/deny decisions.
 - Security: secret detection and redaction.
-- Attack Lab: scenario definitions first; executable runner next.
+- Attack Lab: YAML scenarios replayed against the policy engine, without calling a model.
 
