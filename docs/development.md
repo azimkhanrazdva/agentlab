@@ -6,13 +6,15 @@ Run backend checks:
 pytest
 ruff check .
 mypy apps packages
+agentlab-attacks
 ```
 
 Run frontend checks:
 
 ```bash
 cd apps/web
-npm install
+npm ci
+npm run lint
 npm run build
 ```
 
